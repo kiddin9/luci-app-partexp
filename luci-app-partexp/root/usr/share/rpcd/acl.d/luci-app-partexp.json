@@ -3,13 +3,13 @@
         "description": "Grant access for luci-app-partexp",
         "read": {
             "ubus": {
-                "partexp": ["get_devices", "get_log", "get_status"]
+                "luci.partexp": ["get_devices", "get_log", "get_status"]
             },
             "uci": ["partexp"]
         },
         "write": {
             "ubus": {
-                "partexp": ["autopart", "save_config"],
+                "luci.partexp": ["autopart", "save_config"],
                 "system": ["reboot"]
             },
             "uci": ["partexp"]

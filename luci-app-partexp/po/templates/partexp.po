@@ -21,31 +21,85 @@ msgstr ""
 msgid "One-click Partition Expansion & Mounting Tool"
 msgstr ""
 
-msgid "Automatically partition, format, migrate data, and configure persistent fstab mounting on OpenWrt."
+msgid "Visual storage manager for OpenWrt 25.12+: lossless root expansion, extroot (/overlay) migration, Docker (/opt) disk setup, and persistent multi-filesystem mounting."
 msgstr ""
 
 msgid "Project documentation:"
 msgstr ""
 
-msgid "Root Filesystem: %s"
-msgstr ""
-
-msgid "System Disk: %s"
-msgstr ""
-
-msgid "System Disk"
-msgstr ""
-
-msgid "Unallocated: %s"
-msgstr ""
-
-msgid "Unknown"
+msgid "Unknown Type"
 msgstr ""
 
 msgid "Not detected"
 msgstr ""
 
-msgid "Select function"
+msgid "System Disk: %s"
+msgstr ""
+
+msgid "Root Filesystem: %s"
+msgstr ""
+
+msgid "Package Manager: %s"
+msgstr ""
+
+msgid "Storage & Partition Topology Overview"
+msgstr ""
+
+msgid "Refresh storage status"
+msgstr ""
+
+msgid "System Root (/)"
+msgstr ""
+
+msgid "Application Space (/overlay)"
+msgstr ""
+
+msgid "Docker Space (/opt)"
+msgstr ""
+
+msgid "Memory Temp (/tmp)"
+msgstr ""
+
+msgid "%s / %s (%d%%)"
+msgstr ""
+
+msgid "Free: %s"
+msgstr ""
+
+msgid "No writable physical block disks detected."
+msgstr ""
+
+msgid "Unpartitioned"
+msgstr ""
+
+msgid "Protected"
+msgstr ""
+
+msgid "System Disk"
+msgstr ""
+
+msgid "Selected"
+msgstr ""
+
+msgid "Select"
+msgstr ""
+
+msgid "Disk Device"
+msgstr ""
+
+msgid "Total Capacity"
+msgstr ""
+
+msgid "Unallocated"
+msgstr ""
+
+msgid "Current Partitions"
+msgstr ""
+
+msgid "Action"
+msgstr ""
+
+msgid "Target Function"
 msgstr ""
 
 msgid "Select the expansion or mounting target"
@@ -63,31 +117,76 @@ msgstr ""
 msgid "Used as Docker data disk (/opt)"
 msgstr ""
 
-msgid "Normal mount and use by device name (/mnt/sdX)"
+msgid "Mount as data storage (/mnt/sdX or custom path)"
 msgstr ""
 
-msgid "Normal mount by device name (/mnt/sdX)"
+msgid "Mount as data storage (/mnt)"
 msgstr ""
 
 msgid "Destination hard disk"
 msgstr ""
 
-msgid "Refresh devices"
+msgid "You can also click \"Select\" on any disk row in the topology table above"
 msgstr ""
 
-msgid "Select the target disk device to operate on (system boot partitions are automatically protected)"
+msgid "Rebuild whole disk"
 msgstr ""
 
-msgid "No available disk devices found"
+msgid "Delete all existing partitions on this non-system disk and merge into one GPT partition"
 msgstr ""
 
-msgid "Device list refreshed (%d disk(s) detected)"
+msgid "Useful for repurposing old multi-partition drives; disabled automatically on the system boot disk"
 msgstr ""
 
-msgid "Failed to load devices: %s"
+msgid "Filesystem Format"
 msgstr ""
 
-msgid "Empty response"
+msgid "Btrfs automatically enables zstd compression; EXT4 reclaims the 5% reserved blocks for full capacity"
+msgstr ""
+
+msgid "Linux standard filesystem (EXT4 - Recommended)"
+msgstr ""
+
+msgid "Flash-friendly filesystem (F2FS - eMMC / SD / USB)"
+msgstr ""
+
+msgid "mkfs.exfat not installed"
+msgstr ""
+
+msgid "mkfs.ntfs not installed"
+msgstr ""
+
+msgid "No formatting required (keep existing filesystem)"
+msgstr ""
+
+msgid "Linux standard filesystem (EXT4)"
+msgstr ""
+
+msgid "Flash-friendly filesystem (F2FS)"
+msgstr ""
+
+msgid "Modern CoW filesystem (Btrfs + zstd)"
+msgstr ""
+
+msgid "Cross-platform storage (exFAT)"
+msgstr ""
+
+msgid "Windows filesystem (NTFS)"
+msgstr ""
+
+msgid "Custom mount path"
+msgstr ""
+
+msgid "Leave empty to mount by partition name (e.g. /mnt/sda1), or specify a path under /mnt/, /media/, or /srv/"
+msgstr ""
+
+msgid "Volume label"
+msgstr ""
+
+msgid "Optional (e.g. OpenWrtData)"
+msgstr ""
+
+msgid "Optional volume label applied when formatting (1-16 letters, digits, dots, underscores, or hyphens)"
 msgstr ""
 
 msgid "Keep configuration"
@@ -99,31 +198,16 @@ msgstr ""
 msgid "Tick to migrate existing OpenWrt settings and installed packages to the new /overlay"
 msgstr ""
 
+msgid "Configures external overlay (extroot) with automatic fstab synchronization. Reboot the device after completion to activate."
+msgstr ""
+
 msgid "Tick to migrate existing files in /opt (if any) before mounting the new disk"
 msgstr ""
 
-msgid "Format system type"
+msgid "Formatting utility for %s is not installed on this firmware. Install via SSH first: %s"
 msgstr ""
 
-msgid "Newly created blank partitions will be formatted as EXT4 automatically if no format is specified"
-msgstr ""
-
-msgid "No formatting required"
-msgstr ""
-
-msgid "Linux system partition (EXT4)"
-msgstr ""
-
-msgid "Flash-friendly file system (F2FS)"
-msgstr ""
-
-msgid "Large capacity storage devices (Btrfs)"
-msgstr ""
-
-msgid "Windows system partition (NTFS)"
-msgstr ""
-
-msgid "Perform operation"
+msgid "Execution Plan & Action"
 msgstr ""
 
 msgid "Click to execute"
@@ -135,16 +219,25 @@ msgstr ""
 msgid "Reboot now"
 msgstr ""
 
-msgid "Ready"
+msgid "Idle / Ready"
 msgstr ""
 
-msgid "Operation Log"
+msgid "Unallocated: %s"
 msgstr ""
 
-msgid "Clear log view"
+msgid "No available disk devices found"
 msgstr ""
 
-msgid "No operation logs yet."
+msgid "Empty response"
+msgstr ""
+
+msgid "Storage status refreshed (%d disk(s) detected)"
+msgstr ""
+
+msgid "Failed to load devices: %s"
+msgstr ""
+
+msgid "Unknown error"
 msgstr ""
 
 msgid "Current firmware uses SquashFS + OverlayFS (read-only /rom). Root directory (/) cannot be expanded directly; please use \"Expand application space overlay (/overlay)\" instead."
@@ -156,31 +249,52 @@ msgstr ""
 msgid "Online lossless root expansion resizes the boot partition (%s) to 100%% of unallocated space and preserves all settings automatically."
 msgstr ""
 
-msgid "The target partition will be formatted as EXT4 automatically and configured as extroot (/overlay). A reboot is required after completion."
+msgid "Direct root (/) expansion is unavailable on SquashFS firmware. Switch to /overlay mode above."
+msgstr ""
+
+msgid "Plan: Expand system root partition (%s) online to 100%% of trailing unallocated space and grow %s filesystem live without formatting."
+msgstr ""
+
+msgid "No target disk selected."
+msgstr ""
+
+msgid "Blocked: System disk %s has less than 100 MB of unallocated space and no reusable non-system data partition. Protected boot/root/overlay partitions will not be touched."
+msgstr ""
+
+msgid "Blocked: Target partition on %s is currently active or protected."
+msgstr ""
+
+msgid "Plan: Wipe %s (%d existing partition(s)) -> create single GPT partition %s (%s) -> format as %s -> mount at %s."
+msgstr ""
+
+msgid "Plan: Use %s (%s unallocated space) -> create new partition %s -> format as %s -> mount at %s."
+msgstr ""
+
+msgid "Plan: Format existing partition %s as %s -> mount at %s."
+msgstr ""
+
+msgid "Plan: Keep existing filesystem on %s without formatting -> mount at %s."
+msgstr ""
+
+msgid "(Existing OpenWrt settings & packages will be migrated.)"
+msgstr ""
+
+msgid "(Clean initial overlay without migrating old settings.)"
 msgstr ""
 
 msgid "Please select a target disk"
 msgstr ""
 
-msgid "Confirm Partition Operation"
+msgid "Custom mount path must be under /mnt/, /media/, or /srv/"
 msgstr ""
 
-msgid "Are you sure you want to execute this partition operation?"
+msgid "Filesystem label must be 1-16 alphanumeric characters"
 msgstr ""
 
-msgid "Function"
+msgid "Target Partition"
 msgstr ""
 
-msgid "Target Disk"
-msgstr ""
-
-msgid "Format Type"
-msgstr ""
-
-msgid "Automatic"
-msgstr ""
-
-msgid "Migrate /opt data"
+msgid "Mount Point"
 msgstr ""
 
 msgid "Yes (lossless online resize)"
@@ -192,16 +306,28 @@ msgstr ""
 msgid "No (clean reset)"
 msgstr ""
 
+msgid "Migrate /opt data"
+msgstr ""
+
 msgid "No"
 msgstr ""
 
-msgid "Warning: Formatting will erase existing data on the target partition. System boot and active root partitions remain protected."
+msgid "Please verify the execution plan before starting:"
+msgstr ""
+
+msgid "CRITICAL WARNING: Whole-disk rebuild is enabled! ALL existing partitions and data on this target data disk will be permanently erased."
+msgstr ""
+
+msgid "Warning: Formatting will erase existing data on %s. System boot and active root partitions remain protected."
 msgstr ""
 
 msgid "Cancel"
 msgstr ""
 
 msgid "Confirm & Execute"
+msgstr ""
+
+msgid "Confirm Partition Operation"
 msgstr ""
 
 msgid "Starting operation..."
@@ -214,9 +340,6 @@ msgid "Operation failed to start"
 msgstr ""
 
 msgid "RPC request failed: %s"
-msgstr ""
-
-msgid "Unknown error"
 msgstr ""
 
 msgid "Operation timed out after 20 minutes. Please check system logs."
@@ -237,19 +360,37 @@ msgstr ""
 msgid "Operation in progress..."
 msgstr ""
 
-msgid "Initializing..."
-msgstr ""
-
-msgid "Inspecting disk geometry and partition table..."
-msgstr ""
-
-msgid "Creating or adjusting target partition..."
+msgid "Migrating data and configuring mount points..."
 msgstr ""
 
 msgid "Formatting and verifying filesystem..."
 msgstr ""
 
-msgid "Migrating data and configuring mount points..."
+msgid "Creating or adjusting target partition..."
+msgstr ""
+
+msgid "Inspecting disk geometry and partition table..."
+msgstr ""
+
+msgid "Initializing..."
+msgstr ""
+
+msgid "Operation Log"
+msgstr ""
+
+msgid "Copy log"
+msgstr ""
+
+msgid "Download log"
+msgstr ""
+
+msgid "Clear log view"
+msgstr ""
+
+msgid "No operation logs yet."
+msgstr ""
+
+msgid "Log copied to clipboard"
 msgstr ""
 
 msgid "Reboot Device"
@@ -262,9 +403,6 @@ msgid "Rebooting..."
 msgstr ""
 
 msgid "The device is rebooting. Please wait a moment and reconnect..."
-msgstr ""
-
-msgid "Another partition operation is already in progress"
 msgstr ""
 
 msgid "Invalid target_function parameter"
@@ -280,4 +418,13 @@ msgid "Failed to commit UCI configuration"
 msgstr ""
 
 msgid "Missing target_function parameter"
+msgstr ""
+
+msgid "Configuration saved"
+msgstr ""
+
+msgid "Another partition operation is already in progress"
+msgstr ""
+
+msgid "Partition expansion started"
 msgstr ""

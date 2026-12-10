@@ -23,6 +23,15 @@ Please read this page carefully, which includes precautions and instructions on 
 #### One click automatic formatting of partitions, expansion, and automatic mounting of plugins, designed specifically for OPENWRT to simplify the tedious operation of partition mounting for OPENWRT. This plugin requires a lot of effort from Sirpdboy to create and test. Please do not delete the creator's information!!
 
 
+### Update Date: December 10, 2026
+
+- Latest updated version number: V2.2.0
+- Update:
+- Full OpenWrt 25.12 adaptation: native `ucode` RPCD backend (`/usr/share/rpcd/ucode/partexp.uc` / `luci.partexp`), `apk` package manager compatibility, LuCI `poll` lifecycle integration, and adaptive light/dark theme CSS variables.
+- Added visual mount capacity cards, physical disk/partition topology table, and interactive pre-flight execution plan preview.
+- Added safe non-system whole-disk GPT rebuild, custom mount paths (`/mnt/`, `/media/`, `/srv/`), volume labels, Btrfs `zstd` compression, and dynamic `mkfs` utility detection.
+- Hardened write-protection for system boot partitions and active `/overlay`, plus one-click log copy/download and post-expansion reboot control.
+
 ### Update Date: January 14, 2026
 
 - Latest updated version number: V2.0.2
