@@ -1586,6 +1586,7 @@ autopart() {
 			else
 				log "[85%] 未勾选保留配置，新 /overlay 将以纯净初始状态挂载"
 				mkdir -p "$tmp_mnt/upper/etc/config" "$tmp_mnt/work"
+				ln -sf 2 "$tmp_mnt/.fs_state"
 			fi
 
 			rm -f "$tmp_mnt/etc/.extroot-uuid" "$tmp_mnt/upper/etc/.extroot-uuid" 2>/dev/null
