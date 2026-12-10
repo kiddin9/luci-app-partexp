@@ -25,7 +25,7 @@ Please read this page carefully, which includes precautions and instructions on 
 
 ### Update Date: December 10, 2026
 
-- Latest updated version number: V2.2.1
+- Latest updated version number: V2.2.2
 - Update:
 - Full OpenWrt 25.12 adaptation: native `ucode` RPCD backend (`/usr/share/rpcd/ucode/partexp.uc` / `luci.partexp`), `apk` package manager compatibility, LuCI `poll` lifecycle integration, and adaptive light/dark theme CSS variables.
 - Added visual mount capacity cards, physical disk/partition topology table, and interactive pre-flight execution plan preview.
