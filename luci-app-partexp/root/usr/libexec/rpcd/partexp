@@ -1,228 +1,507 @@
 #!/bin/sh
+#
+# Copyright (C) 2022-2026 Sirpdboy <herboy2008@gmail.com>
+# Licensed to the public under the Apache License 2.0
+#
+
 . /usr/share/libubox/jshn.sh
 
-# 分区扩展服务
-case "$1" in
-    list)
-        echo '{
-            "autopart": {
-                "description": "Execute automatic partition expansion"
-            },
-            "get_log": {
-                "description": "Get operation log",
-                "arguments": {
-                    "position": "string"
-                }
-            },
-            "get_devices": {
-                "description": "Get available disk devices"
-            },
-            "get_status": {
-                "description": "Get operation status"
-            },
-            "save_config": {
-                "description": "Save configuration",
-                "arguments": {
-                    "target_function": "string",
-                    "target_disk": "string",
-                    "keep_config": "string",
-                    "format_type": "string"
-                }
-            }
-        }'
-        ;;
-    call)
-        case "$2" in
-            autopart)
-                if [ -f "/var/run/partexp.lock" ]; then
-                    echo '{"error": "Another operation is in progress"}'
-                    return 1
-                fi
-                
-                # 检查配置文件是否存在
-                if [ ! -f "/etc/config/partexp" ]; then
-                    echo '{"error": "Configuration file not found. Please save settings first."}'
-                    return 1
-                fi
-                
-                # 创建锁文件
-                touch /var/run/partexp.lock
-                
-                # 执行分区操作（后台异步执行）
-                {
-                    # 清空日志文件
-                    echo "" > /tmp/partexp.log
-                    
-                    # 调用原 partexp 脚本
-                    /usr/bin/partexp autopart > /tmp/partexp.log 2>&1
-                    
-                    # 清理锁文件
-                    rm -f /var/run/partexp.lock
-                } &
-                
-                echo '{"success": true, "pid": "'$!'", "message": "Partition expansion started"}'
-                ;;
-                
-            get_log)
-                # 获取操作日志
-                read input
-                json_load "$input"
-                json_get_vars position
-                
-                if [ ! -f "/tmp/partexp.log" ]; then
-                    echo '{"log": "", "complete": true}'
-                    return 0
-                fi
-                
-                if [ -z "$position" ] || [ "$position" = "0" ]; then
-                    # 从头读取
-                    log_content=$(cat /tmp/partexp.log 2>/dev/null | tail -c 2048000)
-                    new_position=$(stat -c%s /tmp/partexp.log 2>/dev/null || echo "0")
-                    
-                    json_init
-                    json_add_string "log" "$log_content"
-                    json_add_boolean "complete" false
-                    json_add_string "position" "$new_position"
-                    json_dump
-                else
-                    # 从指定位置读取
-                    position=${position:-0}
-                    file_size=$(stat -c%s /tmp/partexp.log 2>/dev/null || echo 0)
-                    
-                    if [ "$position" -lt "$file_size" ]; then
-                        log_content=$(tail -c +$((position + 1)) /tmp/partexp.log | head -c 2048000)
-                        new_position=$((position + ${#log_content}))
-                        
-                        json_init
-                        json_add_string "log" "$log_content"
-                        json_add_boolean "complete" false
-                        json_add_string "position" "$new_position"
-                        json_dump
-                    else
-                        json_init
-                        json_add_string "log" ""
-                        json_add_boolean "complete" true
-                        json_add_string "position" "$position"
-                        json_dump
-                    fi
-                fi
-                ;;
-                
-            get_devices)
-                # 获取可用设备列表 - 仅磁盘
-                json_init
-                json_add_array "devices"
-                
-                # 所有可能的磁盘设备模式
-                disk_patterns="
-                    ^sd[a-z]$
-                    ^mmcblk[0-9]+$
-                    ^nvme[0-9]+n[0-9]+$
-                    ^vd[a-z]$
-                    ^hd[a-z]$
-                    ^xvd[a-z]$
-                    ^ubd[a-z]+$
-                    ^dasd[a-z]+$
-                    ^cciss[0-9]+$
-                    ^ida[0-9]+$
-                    ^rd[0-9]+$
-                    ^mtdblock[0-9]+$
-                    ^nbd[0-9]+$
-                    ^zram[0-9]+$
-                "
-                
-                for dev in /sys/class/block/*; do
-                    dev_name=$(basename "$dev")
-                    
-                    # 跳过分区、loop、dm 设备
-                    if [ -f "$dev/partition" ] || [ -d "$dev/loop" ] || [ -d "$dev/dm" ]; then
-                        continue
-                    fi
-                    
-                    # 检查是否为磁盘设备
-                    is_disk=0
-                    for pattern in $disk_patterns; do
-                        if echo "$dev_name" | grep -qE "$pattern"; then
-                            is_disk=1
-                            break
-                        fi
-                    done
-                    
-                    if [ $is_disk -eq 1 ]; then
-                        size="0"
-                        if [ -f "$dev/size" ]; then
-                            size_sectors=$(cat "$dev/size")
-                            size=$((size_sectors / 2048))
-                        fi
-                        
-                        json_add_object
-                        json_add_string "name" "$dev_name"
-                        json_add_string "dev" "/dev/$dev_name"
-                        json_add_int "size" "$size"
-                        json_close_object
-                    fi
-                done
-                
-                json_close_array
-                json_dump
-                ;;
+LOCK_FILE="/var/lock/partexp.lock"
+RPCD_PID_FILE="/var/run/partexp.rpcd.pid"
+LOG_FILE="/tmp/partexp.log"
+STATUS_FILE="/tmp/partexp.status"
+CONFIG_FILE="/etc/config/partexp"
 
-                
-            get_status)
-                # 获取操作状态
-                if [ -f "/var/run/partexp.lock" ]; then
-                    echo '{"running": true}'
-                else
-                    echo '{"running": false}'
-                fi
-                ;;
+is_pid_alive() {
+	local pid="$1"
+	[ -n "$pid" ] || return 1
+	case "$pid" in
+		*[!0-9]*) return 1 ;;
+	esac
+	kill -0 "$pid" 2>/dev/null || return 1
+	if [ -r "/proc/$pid/cmdline" ]; then
+		tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q "partexp" || return 1
+	fi
+	return 0
+}
 
-                
-            save_config)
-                # 保存配置
-                read input
-                json_load "$input"
-                json_get_vars target_function target_disk keep_config format_type
-                
-                # 验证参数
-                if [ -z "$target_function" ]; then
-                    echo '{"error": "Missing target_function parameter"}'
-                    return 1
-                fi
-                
-                # 设置默认值
-                target_disk="${target_disk:-}"
-                keep_config="${keep_config:-0}"
-                format_type="${format_type:-0}"
-                
-                # 构建配置内容
-                CONFIG_FILE="/etc/config/partexp"
-                mkdir -p "$(dirname "$CONFIG_FILE")"
-                
-                cat > "$CONFIG_FILE" << EOF
-# Auto-generated by partexp
+is_task_running() {
+	local pid=""
+	if [ -f "$RPCD_PID_FILE" ]; then
+		pid=$(cat "$RPCD_PID_FILE" 2>/dev/null)
+		if is_pid_alive "$pid"; then
+			return 0
+		fi
+		rm -f "$RPCD_PID_FILE" 2>/dev/null
+	fi
+	if [ -f "$LOCK_FILE" ]; then
+		pid=$(cat "$LOCK_FILE" 2>/dev/null)
+		if is_pid_alive "$pid"; then
+			return 0
+		fi
+		rm -f "$LOCK_FILE" 2>/dev/null
+	fi
+	return 1
+}
 
-config global global
-	option target_function '$target_function'
-	option target_disk '$target_disk'
-	option keep_config '$keep_config'
-	option format_type '$format_type'
+get_task_state() {
+	if is_task_running; then
+		echo "running"
+		return
+	fi
+	if [ -f "$STATUS_FILE" ]; then
+		local st
+		st=$(head -n 1 "$STATUS_FILE" 2>/dev/null | tr -d ' \r\n')
+		case "$st" in
+			success|need_reboot|error)
+				echo "$st"
+				return
+				;;
+			running)
+				echo "idle"
+				return
+				;;
+		esac
+	fi
+	echo "idle"
+}
+
+get_mount_info() {
+	local mp="$1"
+	awk -v mp="$mp" '
+	$5 == mp {
+		majmin = $3
+		fstype = ""
+		src = ""
+		for (i = 1; i <= NF; i++) {
+			if ($i == "-") {
+				fstype = $(i + 1)
+				src = $(i + 2)
+				break
+			}
+		}
+	}
+	END {
+		if (majmin != "")
+			printf "%s\t%s\t%s\n", majmin, fstype, src
+	}
+	' /proc/self/mountinfo 2>/dev/null
+}
+
+resolve_sys_disk_and_rootfs() {
+	SYS_DISK_NAME=""
+	ROOTFS_FSTYPE=""
+	CAN_EXPAND_ROOT=0
+
+	local info majmin fstype src syspath
+	info=$(get_mount_info "/")
+	if [ -n "$info" ]; then
+		majmin=$(printf '%s' "$info" | cut -f1)
+		fstype=$(printf '%s' "$info" | cut -f2)
+		src=$(printf '%s' "$info" | cut -f3)
+		ROOTFS_FSTYPE="$fstype"
+	fi
+
+	if [ "$ROOTFS_FSTYPE" = "overlay" ]; then
+		local rom_info rom_mm
+		rom_info=$(get_mount_info "/rom")
+		if [ -n "$rom_info" ]; then
+			rom_mm=$(printf '%s' "$rom_info" | cut -f1)
+			syspath=$(readlink -f "/sys/dev/block/$rom_mm" 2>/dev/null)
+		fi
+	else
+		[ -n "$majmin" ] && syspath=$(readlink -f "/sys/dev/block/$majmin" 2>/dev/null)
+	fi
+
+	case "$syspath" in
+		*/block/loop*)
+			local loop_name bf
+			loop_name=$(basename "$syspath")
+			if [ -r "/sys/class/block/$loop_name/loop/backing_file" ]; then
+				bf=$(cat "/sys/class/block/$loop_name/loop/backing_file" 2>/dev/null)
+				if [ -b "$bf" ]; then
+					local bf_base
+					bf_base=$(basename "$bf")
+					syspath=$(readlink -f "/sys/class/block/$bf_base" 2>/dev/null)
+				fi
+			fi
+			;;
+	esac
+
+	if [ -z "$syspath" ] || [ ! -e "$syspath" ]; then
+		local boot_info boot_mm sq_dev
+		boot_info=$(get_mount_info "/boot")
+		if [ -n "$boot_info" ]; then
+			boot_mm=$(printf '%s' "$boot_info" | cut -f1)
+			syspath=$(readlink -f "/sys/dev/block/$boot_mm" 2>/dev/null)
+		fi
+		if [ -z "$syspath" ] || [ ! -e "$syspath" ]; then
+			sq_dev=$(blkid -t TYPE="squashfs" -o device 2>/dev/null | head -n 1)
+			[ -n "$sq_dev" ] && syspath=$(readlink -f "/sys/class/block/$(basename "$sq_dev")" 2>/dev/null)
+		fi
+	fi
+
+	if [ -n "$syspath" ] && [ -e "$syspath" ]; then
+		if [ -f "$syspath/partition" ]; then
+			SYS_DISK_NAME=$(basename "$(dirname "$syspath")")
+		else
+			SYS_DISK_NAME=$(basename "$syspath")
+		fi
+	fi
+
+	case "$ROOTFS_FSTYPE" in
+		ext4|f2fs|btrfs)
+			[ -n "$SYS_DISK_NAME" ] && CAN_EXPAND_ROOT=1
+			;;
+	esac
+}
+
+is_supported_disk_name() {
+	case "$1" in
+		mmcblk*boot*|mmcblk*rpmb*) return 1 ;;
+		sd[a-z]|sd[a-z][a-z]|vd[a-z]|vd[a-z][a-z]|xvd[a-z]|hd[a-z]|sata[a-z]) return 0 ;;
+		mmcblk[0-9]*|nvme[0-9]*n[0-9]*) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
+format_size_human() {
+	local mb="$1"
+	awk -v mb="$mb" 'BEGIN {
+		if (mb >= 1048576)
+			printf "%.2f TB", mb / 1048576.0
+		else if (mb >= 1024)
+			printf "%.1f GB", mb / 1024.0
+		else
+			printf "%d MB", mb
+	}'
+}
+
+ensure_uci_config() {
+	if [ ! -f "$CONFIG_FILE" ]; then
+		mkdir -p "$(dirname "$CONFIG_FILE")"
+		cat > "$CONFIG_FILE" << 'EOF'
+config global 'global'
+	option target_function '/opt'
+	option target_disk ''
+	option keep_config '1'
+	option format_type '0'
 EOF
-                
-                if [ $? -eq 0 ]; then
-                    echo '{"success": true, "message": "Configuration saved"}'
-                else
-                    echo '{"error": "Failed to save configuration"}'
-                    return 1
-                fi
-                ;;
-                
-            *)
-                echo '{"error": "Method not found"}'
-                ;;
-        esac
-        ;;
-    *)
-        echo '{"error": "Invalid action"}'
-        ;;
+	fi
+	if ! uci -q get partexp.global >/dev/null 2>&1; then
+		uci -q set partexp.global='global'
+		uci -q commit partexp
+	fi
+}
+
+validate_and_save_config() {
+	local tf="$1"
+	local td="$2"
+	local kc="$3"
+	local ft="$4"
+
+	case "$tf" in
+		/|/overlay|/opt|/mnt) ;;
+		*)
+			json_init
+			json_add_boolean "success" 0
+			json_add_string "message" "Invalid target_function parameter"
+			json_dump
+			return 1
+			;;
+	esac
+
+	if [ -n "$td" ]; then
+		case "$td" in
+			*[!a-zA-Z0-9_-]*)
+				json_init
+				json_add_boolean "success" 0
+				json_add_string "message" "Invalid target_disk parameter"
+				json_dump
+				return 1
+				;;
+		esac
+	fi
+
+	case "$kc" in
+		1|true|yes) kc="1" ;;
+		*) kc="0" ;;
+	esac
+
+	case "$ft" in
+		0|ext4|btrfs|f2fs|ntfs|exfat) ;;
+		"") ft="0" ;;
+		*)
+			json_init
+			json_add_boolean "success" 0
+			json_add_string "message" "Invalid format_type parameter"
+			json_dump
+			return 1
+			;;
+	esac
+
+	ensure_uci_config
+	uci -q set partexp.global.target_function="$tf"
+	uci -q set partexp.global.target_disk="$td"
+	uci -q set partexp.global.keep_config="$kc"
+	uci -q set partexp.global.format_type="$ft"
+	if ! uci -q commit partexp; then
+		json_init
+		json_add_boolean "success" 0
+		json_add_string "message" "Failed to commit UCI configuration"
+		json_dump
+		return 1
+	fi
+	return 0
+}
+
+case "$1" in
+	list)
+		echo '{"autopart":{"target_function":"string","target_disk":"string","keep_config":"string","format_type":"string"},"get_log":{"position":"string"},"get_devices":{},"get_status":{},"save_config":{"target_function":"string","target_disk":"string","keep_config":"string","format_type":"string"}}'
+		;;
+	call)
+		case "$2" in
+			autopart)
+				read -r input
+				if [ -n "$input" ] && [ "$input" != "{}" ]; then
+					json_load "$input" 2>/dev/null
+					json_get_vars target_function target_disk keep_config format_type
+				fi
+
+				if is_task_running; then
+					json_init
+					json_add_boolean "success" 0
+					json_add_string "message" "Another partition operation is already in progress"
+					json_dump
+					exit 0
+				fi
+
+				if [ -n "$target_function" ]; then
+					validate_and_save_config "$target_function" "$target_disk" "$keep_config" "$format_type" || exit 0
+				else
+					ensure_uci_config
+				fi
+
+				mkdir -p /var/run /var/lock
+				: > "$LOG_FILE"
+				echo "running" > "$STATUS_FILE"
+
+				(
+					/usr/bin/partexp autopart --from-rpcd >> "$LOG_FILE" 2>&1
+					rc=$?
+					if [ "$rc" -eq 0 ]; then
+						echo "success" > "$STATUS_FILE"
+					elif [ "$rc" -eq 2 ]; then
+						echo "need_reboot" > "$STATUS_FILE"
+					else
+						echo "error" > "$STATUS_FILE"
+					fi
+					rm -f "$LOCK_FILE" "$RPCD_PID_FILE" 2>/dev/null
+				) </dev/null >/dev/null 2>&1 &
+				bg_pid=$!
+				echo "$bg_pid" > "$RPCD_PID_FILE"
+
+				json_init
+				json_add_boolean "success" 1
+				json_add_string "pid" "$bg_pid"
+				json_add_string "message" "Partition expansion started"
+				json_dump
+				;;
+
+			get_log)
+				read -r input
+				position="0"
+				if [ -n "$input" ]; then
+					json_load "$input" 2>/dev/null
+					json_get_vars position
+				fi
+				case "$position" in
+					""|*[!0-9]*) position=0 ;;
+				esac
+
+				running_bool=0
+				complete_bool=1
+				if is_task_running; then
+					running_bool=1
+					complete_bool=0
+				fi
+				state=$(get_task_state)
+
+				if [ ! -f "$LOG_FILE" ]; then
+					json_init
+					json_add_string "log" ""
+					json_add_boolean "running" "$running_bool"
+					json_add_boolean "complete" "$complete_bool"
+					json_add_string "state" "$state"
+					json_add_string "position" "0"
+					json_dump
+					exit 0
+				fi
+
+				file_size=$(wc -c < "$LOG_FILE" 2>/dev/null | tr -d ' \r\n')
+				file_size=${file_size:-0}
+
+				if [ "$position" -le 0 ] || [ "$position" -gt "$file_size" ]; then
+					log_content=$(tail -c 262144 "$LOG_FILE" 2>/dev/null)
+					new_position="$file_size"
+				elif [ "$position" -lt "$file_size" ]; then
+					log_content=$(tail -c +$((position + 1)) "$LOG_FILE" 2>/dev/null | head -c 262144)
+					new_position="$file_size"
+				else
+					log_content=""
+					new_position="$file_size"
+				fi
+
+				json_init
+				json_add_string "log" "$log_content"
+				json_add_boolean "running" "$running_bool"
+				json_add_boolean "complete" "$complete_bool"
+				json_add_string "state" "$state"
+				json_add_string "position" "$new_position"
+				json_dump
+				;;
+
+			get_devices)
+				read -r _unused_input
+				ensure_uci_config
+				resolve_sys_disk_and_rootfs
+
+				json_init
+				json_add_string "system_disk" "${SYS_DISK_NAME:+/dev/$SYS_DISK_NAME}"
+				json_add_string "system_disk_name" "$SYS_DISK_NAME"
+				json_add_string "rootfs_fstype" "$ROOTFS_FSTYPE"
+				json_add_boolean "can_expand_root" "$CAN_EXPAND_ROOT"
+
+				json_add_object "config"
+				json_add_string "target_function" "$(uci -q get partexp.global.target_function || echo '/opt')"
+				json_add_string "target_disk" "$(uci -q get partexp.global.target_disk || echo '')"
+				json_add_string "keep_config" "$(uci -q get partexp.global.keep_config || echo '1')"
+				json_add_string "format_type" "$(uci -q get partexp.global.format_type || echo '0')"
+				json_close_object
+
+				json_add_array "devices"
+				for dev in /sys/class/block/*; do
+					[ -e "$dev" ] || continue
+					dev_name=$(basename "$dev")
+
+					if [ -f "$dev/partition" ] || [ -d "$dev/loop" ] || [ -d "$dev/dm" ]; then
+						continue
+					fi
+
+					is_supported_disk_name "$dev_name" || continue
+
+					ro_flag="0"
+					[ -r "$dev/ro" ] && ro_flag=$(cat "$dev/ro" 2>/dev/null | tr -d ' \r\n')
+					[ "$ro_flag" = "1" ] && continue
+
+					size_sectors=0
+					[ -r "$dev/size" ] && size_sectors=$(cat "$dev/size" 2>/dev/null | tr -d ' \r\n')
+					case "$size_sectors" in
+						""|0|*[!0-9]*) continue ;;
+					esac
+
+					size_mb=$((size_sectors / 2048))
+					[ "$size_mb" -le 0 ] && continue
+					size_human=$(format_size_human "$size_mb")
+
+					model=""
+					if [ -r "$dev/device/model" ]; then
+						model=$(sed 's/^[[:space:]]*//;s/[[:space:]]*$//' "$dev/device/model" 2>/dev/null)
+					elif [ -r "$dev/device/name" ]; then
+						model=$(sed 's/^[[:space:]]*//;s/[[:space:]]*$//' "$dev/device/name" 2>/dev/null)
+					fi
+
+					part_count=0
+					max_end_sector=0
+					for pdir in "$dev"/"$dev_name"*; do
+						[ -f "$pdir/partition" ] || continue
+						part_count=$((part_count + 1))
+						pstart=0
+						psize=0
+						[ -r "$pdir/start" ] && pstart=$(cat "$pdir/start" 2>/dev/null | tr -d ' \r\n')
+						[ -r "$pdir/size" ] && psize=$(cat "$pdir/size" 2>/dev/null | tr -d ' \r\n')
+						pend=$(( ${pstart:-0} + ${psize:-0} ))
+						[ "$pend" -gt "$max_end_sector" ] && max_end_sector="$pend"
+					done
+
+					if [ "$part_count" -eq 0 ]; then
+						free_mb="$size_mb"
+					elif [ "$size_sectors" -gt "$max_end_sector" ]; then
+						free_sectors=$((size_sectors - max_end_sector))
+						free_mb=$((free_sectors / 2048))
+					else
+						free_mb=0
+					fi
+					free_human=$(format_size_human "$free_mb")
+
+					is_sys=0
+					[ "$dev_name" = "$SYS_DISK_NAME" ] && is_sys=1
+
+					json_add_object ""
+					json_add_string "name" "$dev_name"
+					json_add_string "dev" "/dev/$dev_name"
+					json_add_int "size" "$size_mb"
+					json_add_string "size_human" "$size_human"
+					json_add_string "model" "$model"
+					json_add_boolean "is_system" "$is_sys"
+					json_add_int "partitions" "$part_count"
+					json_add_int "free_mb" "$free_mb"
+					json_add_string "free_human" "$free_human"
+					json_close_object
+				done
+				json_close_array
+				json_dump
+				;;
+
+			get_status)
+				read -r _unused_input
+				running_bool=0
+				if is_task_running; then
+					running_bool=1
+				fi
+				state=$(get_task_state)
+				json_init
+				json_add_boolean "running" "$running_bool"
+				json_add_string "state" "$state"
+				json_dump
+				;;
+
+			save_config)
+				read -r input
+				target_function=""
+				target_disk=""
+				keep_config="1"
+				format_type="0"
+				if [ -n "$input" ]; then
+					json_load "$input" 2>/dev/null
+					json_get_vars target_function target_disk keep_config format_type
+				fi
+
+				if [ -z "$target_function" ]; then
+					json_init
+					json_add_boolean "success" 0
+					json_add_string "message" "Missing target_function parameter"
+					json_dump
+					exit 0
+				fi
+
+				if validate_and_save_config "$target_function" "$target_disk" "$keep_config" "$format_type"; then
+					json_init
+					json_add_boolean "success" 1
+					json_add_string "message" "Configuration saved"
+					json_dump
+				fi
+				;;
+
+			*)
+				json_init
+				json_add_boolean "success" 0
+				json_add_string "error" "Method not found"
+				json_dump
+				;;
+		esac
+		;;
+	*)
+		echo '{"error":"Invalid action"}'
+		;;
 esac

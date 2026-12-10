@@ -1,199 +1,283 @@
-# Translation file for partexp.js
-# Copyright (C) 2022-2025 Sirpdboy <herboy2008@gmail.com>
+# Translation template for luci-app-partexp
+# Copyright (C) 2022-2026 Sirpdboy <herboy2008@gmail.com>
 # Licensed to the public under the Apache License 2.0
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: partexp\n"
+"Project-Id-Version: luci-app-partexp\n"
 "Report-Msgid-Bugs-To: \n"
 "Last-Translator: \n"
-"Language-Team: Chinese (Simplified)\n"
-"Language: zh_Hans\n"
+"Language-Team: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Generated from partexp.js\n"
 
-#: JavaScript UI strings
+msgid "Partition Expansion"
+msgstr ""
 
-msgid "One click partition expansion mounting tool"
-msgstr ""  
+msgid "Grant access for luci-app-partexp"
+msgstr ""
 
-msgid "Automatically format and mount the target device partition. If there are multiple partitions, it is recommended to manually delete all partitions before using this tool."
-msgstr ""  
+msgid "One-click Partition Expansion & Mounting Tool"
+msgstr ""
 
-msgid "For specific usage, see:"
-msgstr ""  
+msgid "Automatically partition, format, migrate data, and configure persistent fstab mounting on OpenWrt."
+msgstr ""
+
+msgid "Project documentation:"
+msgstr ""
+
+msgid "Root Filesystem: %s"
+msgstr ""
+
+msgid "System Disk: %s"
+msgstr ""
+
+msgid "System Disk"
+msgstr ""
+
+msgid "Unallocated: %s"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Not detected"
+msgstr ""
 
 msgid "Select function"
-msgstr ""  
+msgstr ""
 
-msgid "Used to extend to the root directory of EXT4 firmware(Ext4 /)"
-msgstr ""  
+msgid "Select the expansion or mounting target"
+msgstr ""
+
+msgid "Extend root partition online (EXT4 / F2FS / Btrfs /)"
+msgstr ""
+
+msgid "Extend root partition online (/)"
+msgstr ""
 
 msgid "Expand application space overlay (/overlay)"
-msgstr ""  
+msgstr ""
 
 msgid "Used as Docker data disk (/opt)"
-msgstr ""  
+msgstr ""
 
-msgid "Normal mount and use by device name(/mnt/x1)"
-msgstr ""  
+msgid "Normal mount and use by device name (/mnt/sdX)"
+msgstr ""
 
-msgid "Select the function to be performed"
-msgstr ""  
+msgid "Normal mount by device name (/mnt/sdX)"
+msgstr ""
 
 msgid "Destination hard disk"
-msgstr ""  
+msgstr ""
 
-msgid "Loading devices..."
-msgstr ""  
+msgid "Refresh devices"
+msgstr ""
 
-msgid "Select the hard disk device to operate"
-msgstr ""  
+msgid "Select the target disk device to operate on (system boot partitions are automatically protected)"
+msgstr ""
+
+msgid "No available disk devices found"
+msgstr ""
+
+msgid "Device list refreshed (%d disk(s) detected)"
+msgstr ""
+
+msgid "Failed to load devices: %s"
+msgstr ""
+
+msgid "Empty response"
+msgstr ""
 
 msgid "Keep configuration"
-msgstr ""  
+msgstr ""
 
-msgid "Tick means to retain the settings"
-msgstr ""  
+msgid "Tick to retain existing configuration and data"
+msgstr ""
+
+msgid "Tick to migrate existing OpenWrt settings and installed packages to the new /overlay"
+msgstr ""
+
+msgid "Tick to migrate existing files in /opt (if any) before mounting the new disk"
+msgstr ""
 
 msgid "Format system type"
-msgstr ""  
+msgstr ""
+
+msgid "Newly created blank partitions will be formatted as EXT4 automatically if no format is specified"
+msgstr ""
 
 msgid "No formatting required"
-msgstr ""  
+msgstr ""
 
-msgid "Linux system partition(EXT4)"
-msgstr ""  
+msgid "Linux system partition (EXT4)"
+msgstr ""
 
-msgid "Large capacity storage devices(Btrfs)"
-msgstr ""  
+msgid "Flash-friendly file system (F2FS)"
+msgstr ""
 
-msgid "Windows system partition(NTFS)"
-msgstr ""  
+msgid "Large capacity storage devices (Btrfs)"
+msgstr ""
+
+msgid "Windows system partition (NTFS)"
+msgstr ""
 
 msgid "Perform operation"
-msgstr ""  
+msgstr ""
 
 msgid "Click to execute"
-msgstr ""  
-
-msgid "Starting operation..."
-msgstr ""  
-
-msgid "Operation Log"
-msgstr ""  
-
-msgid "Are you sure you want to execute partition expansion?"
-msgstr ""  
-
-msgid "Function:"
-msgstr ""  
-
-msgid "Disk:"
-msgstr ""  
-
-msgid "Keep config:"
-msgstr ""  
-
-msgid "Format type:"
-msgstr ""  
-
-msgid "This operation may take several minutes."
-msgstr ""  
+msgstr ""
 
 msgid "Executing..."
-msgstr ""  
+msgstr ""
 
-msgid "Operation started successfully"
-msgstr ""  
+msgid "Reboot now"
+msgstr ""
 
-msgid "Operation failed"
-msgstr ""  
+msgid "Ready"
+msgstr ""
 
-msgid "Failed to start operation:"
-msgstr ""  
+msgid "Operation Log"
+msgstr ""
 
-msgid "Unknown error"
-msgstr ""  
+msgid "Clear log view"
+msgstr ""
 
-msgid "Operation in progress..."
-msgstr ""  
+msgid "No operation logs yet."
+msgstr ""
 
-msgid "Operation in progress..."
-msgstr ""  
+msgid "Current firmware uses SquashFS + OverlayFS (read-only /rom). Root directory (/) cannot be expanded directly; please use \"Expand application space overlay (/overlay)\" instead."
+msgstr ""
 
-msgid "Operation in progress..."
-msgstr ""  
+msgid "Switch to /overlay expansion"
+msgstr ""
 
-msgid "Extend to root directory"
-msgstr ""  
+msgid "Online lossless root expansion resizes the boot partition (%s) to 100%% of unallocated space and preserves all settings automatically."
+msgstr ""
 
-msgid "Expand overlay"
-msgstr ""  
-
-msgid "Docker data disk"
-msgstr ""  
-
-msgid "Normal mount"
-msgstr ""  
-
-msgid "No formatting"
-msgstr ""  
-
-msgid "Operation completed"
-msgstr ""  
-
-msgid "Getting device information"
-msgstr ""  
-
-msgid "Checking partition format"
-msgstr ""  
-
-msgid "Checking target device"
-msgstr ""  
-
-msgid "Locating target partition"
-msgstr ""  
-
-msgid "Checking free space"
-msgstr ""  
-
-msgid "Starting operation"
-msgstr ""  
-
-msgid "Initializing..."
-msgstr ""  
-
-msgid "Starting"
-msgstr ""  
-
-#: Device status messages
-msgid "Loading device list..."
-msgstr ""  
-
-msgid "No devices found"
-msgstr ""  
-
-msgid "Failed to load devices"
-msgstr ""  
+msgid "The target partition will be formatted as EXT4 automatically and configured as extroot (/overlay). A reboot is required after completion."
+msgstr ""
 
 msgid "Please select a target disk"
-msgstr ""  
+msgstr ""
 
-msgid "Settings saved"
-msgstr ""  
+msgid "Confirm Partition Operation"
+msgstr ""
 
-msgid "Failed to save settings"
-msgstr ""  
+msgid "Are you sure you want to execute this partition operation?"
+msgstr ""
 
-msgid "Loading saved configuration..."
-msgstr ""  
+msgid "Function"
+msgstr ""
 
-msgid "Configuration loaded"
-msgstr ""  
+msgid "Target Disk"
+msgstr ""
 
-msgid "Failed to load configuration"
-msgstr ""  
+msgid "Format Type"
+msgstr ""
+
+msgid "Automatic"
+msgstr ""
+
+msgid "Migrate /opt data"
+msgstr ""
+
+msgid "Yes (lossless online resize)"
+msgstr ""
+
+msgid "Yes"
+msgstr ""
+
+msgid "No (clean reset)"
+msgstr ""
+
+msgid "No"
+msgstr ""
+
+msgid "Warning: Formatting will erase existing data on the target partition. System boot and active root partitions remain protected."
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Confirm & Execute"
+msgstr ""
+
+msgid "Starting operation..."
+msgstr ""
+
+msgid "Operation started, reading live logs..."
+msgstr ""
+
+msgid "Operation failed to start"
+msgstr ""
+
+msgid "RPC request failed: %s"
+msgstr ""
+
+msgid "Unknown error"
+msgstr ""
+
+msgid "Operation timed out after 20 minutes. Please check system logs."
+msgstr ""
+
+msgid "Lost connection while polling operation logs. Please refresh the page to check status."
+msgstr ""
+
+msgid "Operation aborted or failed - see log for details"
+msgstr ""
+
+msgid "Expansion completed - reboot required to take effect"
+msgstr ""
+
+msgid "Operation completed successfully"
+msgstr ""
+
+msgid "Operation in progress..."
+msgstr ""
+
+msgid "Initializing..."
+msgstr ""
+
+msgid "Inspecting disk geometry and partition table..."
+msgstr ""
+
+msgid "Creating or adjusting target partition..."
+msgstr ""
+
+msgid "Formatting and verifying filesystem..."
+msgstr ""
+
+msgid "Migrating data and configuring mount points..."
+msgstr ""
+
+msgid "Reboot Device"
+msgstr ""
+
+msgid "Reboot the device now to activate the new /overlay partition?"
+msgstr ""
+
+msgid "Rebooting..."
+msgstr ""
+
+msgid "The device is rebooting. Please wait a moment and reconnect..."
+msgstr ""
+
+msgid "Another partition operation is already in progress"
+msgstr ""
+
+msgid "Invalid target_function parameter"
+msgstr ""
+
+msgid "Invalid target_disk parameter"
+msgstr ""
+
+msgid "Invalid format_type parameter"
+msgstr ""
+
+msgid "Failed to commit UCI configuration"
+msgstr ""
+
+msgid "Missing target_function parameter"
+msgstr ""
