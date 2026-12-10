@@ -36,6 +36,16 @@ function dirname(p) {
 	return substr(s, 0, idx);
 }
 
+function decode_mount_path(raw) {
+	if (type(raw) !== 'string' || raw === '')
+		return '';
+	let s = replace(raw, '\\040', ' ');
+	s = replace(s, '\\011', '\t');
+	s = replace(s, '\\012', '\n');
+	s = replace(s, '\\134', '\\');
+	return s;
+}
+
 function has_bin(name) {
 	for (let dir in ['/usr/sbin', '/sbin', '/usr/bin', '/bin']) {
 		if (fs.stat(dir + '/' + name))
@@ -132,9 +142,9 @@ function parse_mounts() {
 		if (length(left) < 5 || length(right) < 2)
 			continue;
 		let mm = left[2];
-		let mp = replace(left[4], '\\040', ' ');
+		let mp = decode_mount_path(left[4]);
 		let fstype = right[0];
-		let src = right[1];
+		let src = decode_mount_path(right[1]);
 		let sopts = (length(right) >= 3) ? right[2] : '';
 
 		by_mp[mp] = {
@@ -149,6 +159,27 @@ function parse_mounts() {
 		push(by_mm[mm], mp);
 	}
 	return { by_mp, by_mm };
+}
+
+function parse_swaps() {
+	let swaps = {};
+	let content = fs.readfile('/proc/swaps') ?? '';
+	let first = true;
+	for (let line in split(content, '\n')) {
+		if (first) {
+			first = false;
+			continue;
+		}
+		let t = trim(line);
+		if (t === '')
+			continue;
+		let m = match(t, /^([^ \t]+)/);
+		if (m) {
+			let dev = decode_mount_path(m[1]);
+			swaps[dev] = true;
+		}
+	}
+	return swaps;
 }
 
 function resolve_backing_syspath(syspath) {
@@ -259,7 +290,7 @@ function resolve_system_storage(mounts, blk_map) {
 	}
 
 	let can_expand_root = (
-		(root_fstype === 'ext4' || root_fstype === 'f2fs' || root_fstype === 'btrfs') &&
+		(root_fstype === 'ext4' || root_fstype === 'btrfs') &&
 		sys_disk_name !== '' && sys_part_dev !== ''
 	);
 
@@ -395,8 +426,11 @@ function validate_and_save_config(args) {
 
 	if (cm !== '') {
 		cm = replace(cm, /\/+$/, '');
-		if (!match(cm, /^\/(mnt|media|srv)\/[a-zA-Z0-9._/-]+$/) || index(cm, '..') >= 0)
-			return { ok: false, message: 'Custom mount path must be under /mnt/, /media/, or /srv/' };
+		if (!match(cm, /^\/(mnt|media|srv)\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*(\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*)*$/))
+			return { ok: false, message: 'Custom mount path must be a valid subdirectory under /mnt/, /media/, or /srv/' };
+		let lst = fs.lstat(cm);
+		if (lst && lst.type === 'lnk')
+			return { ok: false, message: 'Custom mount path cannot be a symbolic link' };
 	}
 
 	if (fl !== '' && !match(fl, /^[a-zA-Z0-9._-]{1,16}$/))
@@ -421,6 +455,7 @@ const methods = {
 	get_devices: {
 		call: function() {
 			let mounts = parse_mounts();
+			let swaps = parse_swaps();
 			let blk_map = parse_block_info();
 			let sys = resolve_system_storage(mounts, blk_map);
 			let cfg = read_saved_config();
@@ -446,6 +481,7 @@ const methods = {
 				if (size_mb <= 0)
 					continue;
 
+				let dev_path = '/dev/' + dev_name;
 				let real_sys = fs.realpath(bpath) || bpath;
 				let bus = detect_disk_bus(dev_name, real_sys);
 
@@ -454,7 +490,15 @@ const methods = {
 					model = read_trimmed(bpath + '/device/name');
 
 				let is_sys = (dev_name === sys.sys_disk_name);
-				let has_prot = is_sys;
+				let has_prot = !!(is_sys || sys.protected_devs[dev_path]);
+
+				let disk_mm = read_trimmed(bpath + '/dev');
+				let disk_mps = (disk_mm !== '' && mounts.by_mm[disk_mm]) ? mounts.by_mm[disk_mm] : [];
+				let raw_mp = (length(disk_mps) > 0) ? disk_mps[0] : (swaps[dev_path] ? '[SWAP]' : '');
+				let disk_binfo = blk_map[dev_path] || {};
+				let raw_fstype = disk_binfo.fstype || ((raw_mp !== '' && raw_mp !== '[SWAP]' && mounts.by_mp[raw_mp]) ? mounts.by_mp[raw_mp].fstype : '');
+				if (dev_path === sys.active_overlay_dev)
+					has_prot = true;
 
 				let sub_entries = fs.lsdir(bpath) || [];
 				let part_list = [];
@@ -467,6 +511,11 @@ const methods = {
 					let pnum = int(read_trimmed(pdir + '/partition') || '0');
 					let pstart = int(read_trimmed(pdir + '/start') || '0');
 					let psize = int(read_trimmed(pdir + '/size') || '0');
+
+					// Skip 2-sector MBR extended container placeholder entries
+					if (psize <= 16)
+						continue;
+
 					let pend = pstart + psize;
 					if (pend > max_end_sector)
 						max_end_sector = pend;
@@ -474,11 +523,11 @@ const methods = {
 					let pdev = '/dev/' + sub;
 					let pmm = read_trimmed(pdir + '/dev');
 					let mps = (pmm !== '' && mounts.by_mm[pmm]) ? mounts.by_mm[pmm] : [];
-					let mp_str = (length(mps) > 0) ? mps[0] : '';
+					let mp_str = (length(mps) > 0) ? mps[0] : (swaps[pdev] ? '[SWAP]' : '');
 
 					let binfo = blk_map[pdev] || {};
-					let fstype = binfo.fstype || '';
-					if (fstype === '' && mp_str !== '' && mounts.by_mp[mp_str])
+					let fstype = binfo.fstype || (swaps[pdev] ? 'swap' : '');
+					if (fstype === '' && mp_str !== '' && mp_str !== '[SWAP]' && mounts.by_mp[mp_str])
 						fstype = mounts.by_mp[mp_str].fstype;
 
 					let is_prot = !!(
@@ -511,13 +560,13 @@ const methods = {
 				let pcount = length(part_list);
 				let free_mb = 0;
 				if (pcount === 0)
-					free_mb = size_mb;
+					free_mb = (raw_fstype !== '') ? 0 : size_mb;
 				else if (size_sectors > max_end_sector)
 					free_mb = int((size_sectors - max_end_sector) / 2048);
 
 				push(devices, {
 					name: dev_name,
-					dev: '/dev/' + dev_name,
+					dev: dev_path,
 					bus: bus,
 					model: model,
 					size: size_mb,
@@ -526,6 +575,8 @@ const methods = {
 					free_human: format_mb(free_mb),
 					is_system: is_sys,
 					has_protected: has_prot,
+					raw_fstype: (pcount === 0) ? raw_fstype : '',
+					raw_mountpoint: (pcount === 0) ? raw_mp : '',
 					partitions: pcount,
 					part_list: part_list
 				});
@@ -579,6 +630,7 @@ const methods = {
 					log: '',
 					running: running,
 					complete: !running,
+					reset: (pos > 0),
 					state: state,
 					position: '0'
 				};
@@ -586,20 +638,40 @@ const methods = {
 
 			let raw = fs.readfile(LOG_FILE) ?? '';
 			let total = length(raw);
-			let chunk = '';
+			let was_reset = false;
 
-			if (pos <= 0 || pos > total) {
-				chunk = (total > 262144) ? substr(raw, total - 262144) : raw;
-			} else if (pos < total) {
-				chunk = substr(raw, pos, 262144);
+			if (pos < 0 || pos > total) {
+				pos = 0;
+				was_reset = true;
 			}
+
+			if (pos === 0 && total > 262144) {
+				let start_off = total - 262144;
+				let nl_after = index(substr(raw, start_off), '\n');
+				pos = (nl_after >= 0) ? (start_off + nl_after + 1) : start_off;
+				was_reset = true;
+			}
+
+			let end_off = total;
+			if (running && end_off > pos) {
+				// Snap end_off to the last complete newline to prevent splitting multi-byte UTF-8 characters
+				let slice = substr(raw, pos, end_off - pos);
+				let last_nl = rindex(slice, '\n');
+				if (last_nl >= 0)
+					end_off = pos + last_nl + 1;
+				else
+					end_off = pos;
+			}
+
+			let chunk = (end_off > pos) ? substr(raw, pos, end_off - pos) : '';
 
 			return {
 				log: chunk,
 				running: running,
 				complete: !running,
+				reset: was_reset,
 				state: state,
-				position: sprintf('%d', total)
+				position: sprintf('%d', end_off)
 			};
 		}
 	},

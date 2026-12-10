@@ -107,8 +107,8 @@ msgstr "目标功能"
 msgid "Select the expansion or mounting target"
 msgstr "选择要执行的分区扩容或挂载目标"
 
-msgid "Extend root partition online (EXT4 / F2FS / Btrfs /)"
-msgstr "在线无损扩展根分区容量 (EXT4 / F2FS / Btrfs 固件根目录 /)"
+msgid "Extend root partition online (EXT4 / Btrfs /)"
+msgstr "在线无损扩展根分区容量 (EXT4 / Btrfs 固件根目录 /)"
 
 msgid "Extend root partition online (/)"
 msgstr "在线无损扩展根分区容量 (/)"
@@ -179,8 +179,8 @@ msgstr "Windows 文件系统 (NTFS)"
 msgid "Custom mount path"
 msgstr "自定义挂载路径"
 
-msgid "Leave empty to mount by partition name (e.g. /mnt/sda1), or specify a path under /mnt/, /media/, or /srv/"
-msgstr "留空则按分区设备名自动挂载（如 /mnt/sda1），也可指定 /mnt/、/media/ 或 /srv/ 下的子路径"
+msgid "Leave empty to mount by partition name (e.g. /mnt/sda1), or specify a subdirectory under /mnt/, /media/, or /srv/"
+msgstr "留空则按分区设备名自动挂载（如 /mnt/sda1），也可指定 /mnt/、/media/ 或 /srv/ 下的有效子目录"
 
 msgid "Volume label"
 msgstr "文件系统卷标"
@@ -251,8 +251,8 @@ msgstr "一键切换至 /overlay 扩容"
 msgid "Online lossless root expansion resizes the boot partition (%s) to 100%% of unallocated space and preserves all settings automatically."
 msgstr "根分区在线无损扩容会将根分区 (%s) 扩展至启动盘末尾 100%% 未分配空间，无需重启且自动保留全部配置与数据。"
 
-msgid "Direct root (/) expansion is unavailable on SquashFS firmware. Switch to /overlay mode above."
-msgstr "当前 SquashFS 固件不支持直接扩展根目录 (/)，请在上方切换至 /overlay 扩容模式。"
+msgid "Direct root (/) expansion is unavailable on the current root filesystem. Switch to /overlay mode above."
+msgstr "当前根文件系统不支持直接在线扩展根目录 (/)，请在上方切换至 /overlay 扩容模式。"
 
 msgid "Plan: Expand system root partition (%s) online to 100%% of trailing unallocated space and grow %s filesystem live without formatting."
 msgstr "执行预演：在线无损扩展系统根分区 (%s) 至磁盘末尾 100%% 未分配空间，并实时扩展 %s 文件系统（不格式化、不丢数据）。"
@@ -287,8 +287,8 @@ msgstr "（不迁移旧数据，将以纯净初始状态挂载 /overlay。）"
 msgid "Please select a target disk"
 msgstr "请先选择目标硬盘"
 
-msgid "Custom mount path must be under /mnt/, /media/, or /srv/"
-msgstr "自定义挂载路径必须位于 /mnt/、/media/ 或 /srv/ 目录下"
+msgid "Custom mount path must be a valid subdirectory under /mnt/, /media/, or /srv/"
+msgstr "自定义挂载路径必须为 /mnt/、/media/ 或 /srv/ 下的有效子目录"
 
 msgid "Filesystem label must be 1-16 alphanumeric characters"
 msgstr "卷标需为 1-16 位英文字母、数字、点、下划线或连字符"
@@ -430,3 +430,17 @@ msgstr "已有另一个分区扩容任务正在运行中"
 
 msgid "Partition expansion started"
 msgstr "分区扩容任务已启动"
+msgid "Whole-disk FS"
+msgstr "整盘直格"
+
+msgid "Current root filesystem (%s) does not support live mounted online expansion."
+msgstr "当前根文件系统 (%s) 不支持已挂载运行状态下的在线无损扩容。"
+
+msgid "Blocked: Target disk %s is currently active or protected."
+msgstr "已拦截：目标磁盘 %s 当前处于活动挂载或系统保护状态。"
+
+msgid "Custom mount path cannot be a symbolic link"
+msgstr "自定义挂载路径不能为符号链接（软链接）"
+
+msgid "Unable to access clipboard automatically; please select and copy manually."
+msgstr "当前环境无法自动写入剪贴板，请手动全选复制。"

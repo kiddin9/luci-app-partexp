@@ -105,7 +105,7 @@ msgstr ""
 msgid "Select the expansion or mounting target"
 msgstr ""
 
-msgid "Extend root partition online (EXT4 / F2FS / Btrfs /)"
+msgid "Extend root partition online (EXT4 / Btrfs /)"
 msgstr ""
 
 msgid "Extend root partition online (/)"
@@ -177,7 +177,7 @@ msgstr ""
 msgid "Custom mount path"
 msgstr ""
 
-msgid "Leave empty to mount by partition name (e.g. /mnt/sda1), or specify a path under /mnt/, /media/, or /srv/"
+msgid "Leave empty to mount by partition name (e.g. /mnt/sda1), or specify a subdirectory under /mnt/, /media/, or /srv/"
 msgstr ""
 
 msgid "Volume label"
@@ -249,7 +249,7 @@ msgstr ""
 msgid "Online lossless root expansion resizes the boot partition (%s) to 100%% of unallocated space and preserves all settings automatically."
 msgstr ""
 
-msgid "Direct root (/) expansion is unavailable on SquashFS firmware. Switch to /overlay mode above."
+msgid "Direct root (/) expansion is unavailable on the current root filesystem. Switch to /overlay mode above."
 msgstr ""
 
 msgid "Plan: Expand system root partition (%s) online to 100%% of trailing unallocated space and grow %s filesystem live without formatting."
@@ -285,7 +285,7 @@ msgstr ""
 msgid "Please select a target disk"
 msgstr ""
 
-msgid "Custom mount path must be under /mnt/, /media/, or /srv/"
+msgid "Custom mount path must be a valid subdirectory under /mnt/, /media/, or /srv/"
 msgstr ""
 
 msgid "Filesystem label must be 1-16 alphanumeric characters"
@@ -427,4 +427,19 @@ msgid "Another partition operation is already in progress"
 msgstr ""
 
 msgid "Partition expansion started"
+msgstr ""
+
+msgid "Whole-disk FS"
+msgstr ""
+
+msgid "Current root filesystem (%s) does not support live mounted online expansion."
+msgstr ""
+
+msgid "Blocked: Target disk %s is currently active or protected."
+msgstr ""
+
+msgid "Custom mount path cannot be a symbolic link"
+msgstr ""
+
+msgid "Unable to access clipboard automatically; please select and copy manually."
 msgstr ""

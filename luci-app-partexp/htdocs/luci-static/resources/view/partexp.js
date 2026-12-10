@@ -43,6 +43,9 @@ var callSystemReboot = rpc.declare({
 	method: 'reboot'
 });
 
+var CUSTOM_MOUNT_RE = /^\/(mnt|media|srv)\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*(\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*)*$/;
+var FS_LABEL_RE = /^[a-zA-Z0-9._-]{1,16}$/;
+
 function makePartName(diskName, partNum) {
 	return /[0-9]$/.test(diskName) ? (diskName + 'p' + partNum) : (diskName + partNum);
 }
@@ -80,7 +83,10 @@ return view.extend({
 		this.taskState = statusResp.state || 'idle';
 		this.currentProgress = this.isRunning ? 10 : 0;
 		this.logPosition = (logResp && logResp.position) ? String(logResp.position) : '0';
+		this.rawLogBuffer = (logResp && logResp.log) ? String(logResp.log).replace(/^\s+/, '') : '';
+		this.logClearOffset = 0;
 		this.pollActive = false;
+		this.pollInFlight = false;
 		this.pollErrorCount = 0;
 		this.pollingStartTime = 0;
 		this.autoSaveTimer = null;
@@ -159,7 +165,7 @@ return view.extend({
 			'id': 'target_function',
 			'name': 'target_function'
 		}, [
-			E('option', { 'value': '/' }, _('Extend root partition online (EXT4 / F2FS / Btrfs /)')),
+			E('option', { 'value': '/' }, _('Extend root partition online (EXT4 / Btrfs /)')),
 			E('option', { 'value': '/overlay' }, _('Expand application space overlay (/overlay)')),
 			E('option', { 'value': '/opt' }, _('Used as Docker data disk (/opt)')),
 			E('option', { 'value': '/mnt' }, _('Mount as data storage (/mnt/sdX or custom path)'))
@@ -283,7 +289,7 @@ return view.extend({
 			E('label', { 'class': 'cbi-value-title', 'for': 'custom_mount' }, _('Custom mount path')),
 			E('div', { 'class': 'cbi-value-field' }, [
 				inputCustomMount,
-				E('div', { 'class': 'cbi-value-description' }, _('Leave empty to mount by partition name (e.g. /mnt/sda1), or specify a path under /mnt/, /media/, or /srv/'))
+				E('div', { 'class': 'cbi-value-description' }, _('Leave empty to mount by partition name (e.g. /mnt/sda1), or specify a subdirectory under /mnt/, /media/, or /srv/'))
 			])
 		]);
 
@@ -340,6 +346,7 @@ return view.extend({
 			'class': 'btn cbi-button',
 			'click': function(ev) {
 				ev.preventDefault();
+				self.logClearOffset = self.rawLogBuffer.length;
 				logTextarea.value = '';
 			}
 		}, _('Clear log view'));
@@ -477,13 +484,10 @@ return view.extend({
 
 		this.updateFormVisibility();
 
-		if (logResp && logResp.log) {
-			var initialLog = String(logResp.log).trim();
-			if (initialLog) {
-				logTextarea.value = initialLog;
-				this.scrollLogToBottom();
-				this.parseAndUpdateProgress(initialLog, logResp.state || this.taskState);
-			}
+		if (this.rawLogBuffer) {
+			logTextarea.value = this.rawLogBuffer.trim();
+			this.scrollLogToBottom();
+			this.parseAndUpdateProgress(this.rawLogBuffer, logResp.state || this.taskState);
 		}
 
 		if (this.isRunning) {
@@ -553,7 +557,18 @@ return view.extend({
 			var plist = Array.isArray(dev.part_list) ? dev.part_list : [];
 
 			if (plist.length === 0) {
-				partChips.push(E('span', { 'class': 'partexp-part-chip' }, _('Unpartitioned')));
+				if (dev.raw_fstype) {
+					var rawBits = [dev.name, _('Whole-disk FS'), dev.raw_fstype];
+					if (dev.raw_mountpoint)
+						rawBits.push(dev.raw_mountpoint);
+					if (dev.has_protected)
+						rawBits.push('[' + _('Protected') + ']');
+					partChips.push(E('span', {
+						'class': 'partexp-part-chip' + (dev.has_protected ? ' is-prot' : ' is-active')
+					}, rawBits.join(' · ')));
+				} else {
+					partChips.push(E('span', { 'class': 'partexp-part-chip' }, _('Unpartitioned')));
+				}
 			} else {
 				plist.forEach(function(p) {
 					var cls = 'partexp-part-chip' + (p.is_active_overlay ? ' is-active' : (p.protected ? ' is-prot' : ''));
@@ -787,6 +802,12 @@ return view.extend({
 				}, _('Switch to /overlay expansion')));
 				if (!this.isRunning)
 					this.dom.executeBtn.disabled = true;
+			} else if (!canExpandRoot) {
+				this.dom.rootCallout.className = 'partexp-callout warn';
+				this.dom.rootCallout.style.display = '';
+				this.dom.rootCallout.textContent = _('Current root filesystem (%s) does not support live mounted online expansion.').format((rootFsType || _('Unknown Type')).toUpperCase());
+				if (!this.isRunning)
+					this.dom.executeBtn.disabled = true;
 			} else {
 				this.dom.rootCallout.className = 'partexp-callout info';
 				this.dom.rootCallout.style.display = '';
@@ -801,10 +822,13 @@ return view.extend({
 		this.dom.rowDisk.style.display = '';
 		this.dom.rowFormat.style.display = '';
 
-		var canWipe = Boolean(selDev && !selDev.is_system && !selDev.has_protected && selDev.partitions > 0);
+		var canWipe = Boolean(selDev && !selDev.is_system && !selDev.has_protected && (selDev.partitions > 0 || selDev.raw_fstype));
 		if (!canWipe)
 			this.dom.wipeDisk.checked = false;
 		this.dom.rowWipe.style.display = canWipe ? '' : 'none';
+
+		var isNewBlankDisk = Boolean(selDev && selDev.partitions === 0 && !selDev.raw_fstype);
+		var showLabelField = Boolean(fmt !== '0' || this.dom.wipeDisk.checked || isNewBlankDisk);
 
 		if (func === '/overlay') {
 			this.dom.rowCustomMount.style.display = 'none';
@@ -816,13 +840,13 @@ return view.extend({
 			this.dom.rootCallout.textContent = _('Configures external overlay (extroot) with automatic fstab synchronization. Reboot the device after completion to activate.');
 		} else if (func === '/opt') {
 			this.dom.rowCustomMount.style.display = 'none';
-			this.dom.rowFsLabel.style.display = (fmt !== '0' || this.dom.wipeDisk.checked || (selDev && selDev.partitions === 0)) ? '' : 'none';
+			this.dom.rowFsLabel.style.display = showLabelField ? '' : 'none';
 			this.dom.rowKeep.style.display = '';
 			this.dom.keepDescLabel.textContent = _('Tick to migrate existing files in /opt (if any) before mounting the new disk');
 			this.dom.rootCallout.style.display = 'none';
 		} else {
 			this.dom.rowCustomMount.style.display = '';
-			this.dom.rowFsLabel.style.display = (fmt !== '0' || this.dom.wipeDisk.checked || (selDev && selDev.partitions === 0)) ? '' : 'none';
+			this.dom.rowFsLabel.style.display = showLabelField ? '' : 'none';
 			this.dom.rowKeep.style.display = 'none';
 			this.dom.rootCallout.style.display = 'none';
 		}
@@ -856,7 +880,7 @@ return view.extend({
 
 		if (func === '/') {
 			if (!this.deviceInfo.can_expand_root)
-				return { blocked: true, text: _('Direct root (/) expansion is unavailable on SquashFS firmware. Switch to /overlay mode above.') };
+				return { blocked: true, text: _('Direct root (/) expansion is unavailable on the current root filesystem. Switch to /overlay mode above.') };
 			return {
 				blocked: false,
 				partDev: this.deviceInfo.system_part || this.deviceInfo.system_disk || '/dev/root',
@@ -897,8 +921,19 @@ return view.extend({
 			}
 		} else {
 			if (plist.length === 0) {
-				targetPartName = makePartName(selDev.name, 1);
-				actionKind = 'new_gpt';
+				if (selDev.has_protected) {
+					return {
+						blocked: true,
+						text: _('Blocked: Target disk %s is currently active or protected.').format(selDev.dev)
+					};
+				}
+				if (fmt === '0' && func !== '/overlay' && selDev.raw_fstype && selDev.raw_fstype !== 'swap') {
+					targetPartName = selDev.name;
+					actionKind = 'reuse_raw';
+				} else {
+					targetPartName = makePartName(selDev.name, 1);
+					actionKind = 'new_gpt';
+				}
 			} else if (selDev.free_mb >= 256) {
 				targetPartName = makePartName(selDev.name, nextNum);
 				actionKind = 'new';
@@ -940,8 +975,9 @@ return view.extend({
 				selDev.dev, selDev.partitions, partDev, selDev.size_human, effFmt.toUpperCase(), mountTarget
 			);
 		} else if (actionKind === 'new' || actionKind === 'new_gpt') {
+			var availLabel = (actionKind === 'new_gpt') ? selDev.size_human : selDev.free_human;
 			summary = _('Plan: Use %s (%s unallocated space) -> create new partition %s -> format as %s -> mount at %s.').format(
-				selDev.dev, selDev.free_human, partDev, effFmt.toUpperCase(), mountTarget
+				selDev.dev, availLabel, partDev, effFmt.toUpperCase(), mountTarget
 			);
 		} else if (willFormat) {
 			summary = _('Plan: Format existing partition %s as %s -> mount at %s.').format(
@@ -1032,13 +1068,13 @@ return view.extend({
 
 		if (vals.target_function === '/mnt' && vals.custom_mount !== '') {
 			var cm = vals.custom_mount.replace(/\/+$/, '');
-			if (!/^\/(mnt|media|srv)\/[a-zA-Z0-9._/-]+$/.test(cm) || cm.indexOf('..') >= 0) {
-				ui.addNotification(null, E('p', _('Custom mount path must be under /mnt/, /media/, or /srv/')), 'danger');
+			if (!CUSTOM_MOUNT_RE.test(cm)) {
+				ui.addNotification(null, E('p', _('Custom mount path must be a valid subdirectory under /mnt/, /media/, or /srv/')), 'danger');
 				return;
 			}
 		}
 
-		if (vals.fs_label !== '' && !/^[a-zA-Z0-9._-]{1,16}$/.test(vals.fs_label)) {
+		if (vals.fs_label !== '' && !FS_LABEL_RE.test(vals.fs_label)) {
 			ui.addNotification(null, E('p', _('Filesystem label must be 1-16 alphanumeric characters')), 'danger');
 			return;
 		}
@@ -1109,6 +1145,8 @@ return view.extend({
 		this.taskState = 'running';
 		this.currentProgress = 5;
 		this.logPosition = '0';
+		this.rawLogBuffer = '';
+		this.logClearOffset = 0;
 		this.dom.rebootBtn.style.display = 'none';
 		this.dom.logView.value = _('Starting operation...');
 		this.setRunningUI(true);
@@ -1142,9 +1180,17 @@ return view.extend({
 		this.stopLogPolling();
 		this.setRunningUI(false);
 		this.setProgress(100, msg, 'is-error');
-		this.dom.logView.value = (this.dom.logView.value ? this.dom.logView.value + '\n' : '') + msg;
-		this.scrollLogToBottom();
+		this.rawLogBuffer = (this.rawLogBuffer ? this.rawLogBuffer + '\n' : '') + msg;
+		this.syncVisibleLog();
 		ui.addNotification(null, E('p', msg), 'danger');
+	},
+
+	syncVisibleLog: function() {
+		if (this.logClearOffset > this.rawLogBuffer.length)
+			this.logClearOffset = 0;
+		var visible = this.rawLogBuffer.slice(this.logClearOffset).replace(/^\s+/, '');
+		this.dom.logView.value = visible;
+		this.scrollLogToBottom();
 	},
 
 	setRunningUI: function(running) {
@@ -1171,7 +1217,8 @@ return view.extend({
 		this.pollingStartTime = Date.now();
 		this.pollActive = true;
 		poll.add(this.pollFn, 2);
-		this.pollLogTick();
+		if (!poll.active())
+			poll.start();
 	},
 
 	pollLogTick: function() {
@@ -1180,34 +1227,45 @@ return view.extend({
 			this.stopLogPolling();
 			return Promise.resolve();
 		}
+		if (this.pollInFlight)
+			return Promise.resolve();
+
 		if (Date.now() - this.pollingStartTime > 20 * 60 * 1000) {
 			this.handleExecutionFailure(_('Operation timed out after 20 minutes. Please check system logs.'));
 			return Promise.resolve();
 		}
 
 		var reqPos = this.logPosition || '0';
+		this.pollInFlight = true;
+
 		return callPartExpGetLog(reqPos).then(function(resp) {
+			self.pollInFlight = false;
 			if (!resp)
 				return;
 
 			self.pollErrorCount = 0;
-			if (resp.log) {
-				if (reqPos === '0' || !self.dom.logView.value)
-					self.dom.logView.value = String(resp.log).replace(/^\s+/, '');
-				else
-					self.dom.logView.value += String(resp.log);
-				self.scrollLogToBottom();
+			if (resp.reset || reqPos === '0') {
+				self.rawLogBuffer = resp.log ? String(resp.log) : '';
+				if (resp.reset)
+					self.logClearOffset = 0;
+			} else if (resp.log) {
+				self.rawLogBuffer += String(resp.log);
 			}
-			if (resp.position)
+
+			if (resp.log || resp.reset || reqPos === '0')
+				self.syncVisibleLog();
+
+			if (resp.position !== undefined)
 				self.logPosition = String(resp.position);
 
 			var st = resp.state || (resp.running ? 'running' : 'success');
-			self.parseAndUpdateProgress(self.dom.logView.value, st);
+			self.parseAndUpdateProgress(self.rawLogBuffer, st);
 
 			if (resp.complete || resp.running === false) {
 				self.finishPolling(st);
 			}
 		}).catch(function() {
+			self.pollInFlight = false;
 			self.pollErrorCount += 1;
 			if (self.pollErrorCount > 6) {
 				self.handleExecutionFailure(_('Lost connection while polling operation logs. Please refresh the page to check status.'));
@@ -1289,25 +1347,37 @@ return view.extend({
 			try { poll.remove(this.pollFn); } catch (e) {}
 			this.pollActive = false;
 		}
+		this.pollInFlight = false;
 	},
 
 	copyLog: function() {
+		var self = this;
 		var text = this.dom.logView.value || '';
 		if (!text)
 			return;
+
+		var fallbackCopy = function() {
+			try {
+				self.dom.logView.focus();
+				self.dom.logView.select();
+				document.execCommand('copy');
+				ui.addNotification(null, E('p', _('Log copied to clipboard')), 'info');
+			} catch (e) {
+				ui.addNotification(null, E('p', _('Unable to access clipboard automatically; please select and copy manually.')), 'warning');
+			}
+		};
+
 		if (navigator.clipboard && navigator.clipboard.writeText) {
 			navigator.clipboard.writeText(text).then(function() {
 				ui.addNotification(null, E('p', _('Log copied to clipboard')), 'info');
-			});
+			}).catch(fallbackCopy);
 		} else {
-			this.dom.logView.select();
-			document.execCommand('copy');
-			ui.addNotification(null, E('p', _('Log copied to clipboard')), 'info');
+			fallbackCopy();
 		}
 	},
 
 	downloadLog: function() {
-		var text = this.dom.logView.value || '';
+		var text = (this.rawLogBuffer || this.dom.logView.value || '').trim();
 		if (!text)
 			return;
 		var blob = new Blob([text + '\n'], { type: 'text/plain;charset=utf-8' });
